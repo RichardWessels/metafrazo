@@ -18,9 +18,10 @@ var views = template.Must(template.ParseFS(files, "page.html"))
 
 type app struct {
 	*http.ServeMux
-	db       *sql.DB
-	mu       sync.Mutex
-	evaluate func(practice.Attempt) (practice.Attempt, error)
+	db         *sql.DB
+	missingKey bool
+	mu         sync.Mutex
+	evaluate   func(practice.Attempt) (practice.Attempt, error)
 }
 
 type page struct {
@@ -34,7 +35,7 @@ type page struct {
 //go:embed schema.sql
 var schema string
 
-func open(db *sql.DB) (*app, error) {
+func open(db *sql.DB, key string) (*app, error) {
 	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
@@ -42,7 +43,7 @@ func open(db *sql.DB) (*app, error) {
 	if err := preserveAttemptIDs(db); err != nil {
 		return nil, err
 	}
-	a := &app{ServeMux: http.NewServeMux(), db: db, evaluate: practice.Evaluate}
+	a := &app{ServeMux: http.NewServeMux(), db: db, evaluate: openAIGrader(key), missingKey: key == ""}
 	a.Handle("GET /assets/", http.FileServerFS(files))
 	a.HandleFunc("GET /{$}", serve(a.handlePractice))
 	a.HandleFunc("POST /practice", serve(a.handlePractice))
@@ -165,17 +166,27 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		}
 	}
-	grading := action == "check" || action == "retry"
+	grading := action == "check" || action == "recheck"
 	if len(list) == 0 || (action == "next" && p.Current.Verdict != "") {
 		p.Current, err = a.createAttempt(lang, list)
 		if err != nil {
 			return err
 		}
 		p.Count++
+	} else if action == "retry" {
+		_, err := a.db.Exec(`UPDATE attempts SET answer='', verdict='', suggestion='', feedback='', topic='', used=0 WHERE id=?`, p.Current.ID)
+		if err != nil {
+			return err
+		}
+		p.Current.Answer, p.Current.Verdict, p.Current.Suggestion = "", "", ""
+		p.Current.Feedback, p.Current.Topic, p.Current.Used = "", "", false
 	} else if grading && p.Current.Verdict == "" {
 		if err := a.gradeAttempt(&p.Current, action, r.PostForm.Get("answer")); err != nil {
 			return err
 		}
+	}
+	if a.missingKey && p.Current.Verdict == "" && p.Current.Answer != "" {
+		p.Current.Feedback = missingKeyMessage
 	}
 	if r.Header.Get("X-Partial") == "true" {
 		if grading {
@@ -217,6 +228,7 @@ func (a *app) gradeAttempt(attempt *practice.Attempt, action, answer string) err
 	graded, err := a.evaluate(*attempt)
 	if err != nil {
 		// Render the saved answer so the learner can retry.
+		attempt.Feedback = err.Error()
 		return nil
 	}
 	_, err = a.db.Exec("UPDATE attempts SET verdict=?,suggestion=?,feedback=?,topic=?,used=? WHERE id=?",

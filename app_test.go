@@ -19,11 +19,28 @@ func testApp(t *testing.T, path string) *app {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	a, err := open(db)
+	a, err := open(db, "")
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.evaluate = practice.Evaluate
+	a.missingKey = false
 	return a
+}
+
+func TestMissingAPIKey(t *testing.T) {
+	a := testApp(t, ":memory:")
+	a.evaluate = openAIGrader("")
+	a.missingKey = true
+	request(t, a, "/", nil)
+	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"check"}, "answer": {"Bonjour"}}
+	html := request(t, a, "/practice", form).Body.String()
+	if !strings.Contains(html, "Set <code>OPENAI_API_KEY</code> in <code>.env</code>") || !strings.Contains(html, "Retry") {
+		t.Fatal(html)
+	}
+	if !strings.Contains(request(t, a, "/", nil).Body.String(), "Set <code>OPENAI_API_KEY</code>") {
+		t.Fatal("missing key instructions disappeared after reload")
+	}
 }
 
 func request(t *testing.T, a *app, path string, form url.Values) *httptest.ResponseRecorder {
@@ -69,7 +86,7 @@ func TestRetryAfterRestart(t *testing.T) {
 		t.Fatal("unfinished attempt missing")
 	}
 	form.Del("answer")
-	form.Set("action", "retry")
+	form.Set("action", "recheck")
 	if !strings.Contains(request(t, reopened, "/practice", form).Body.String(), "Correct") {
 		t.Fatal("retry failed")
 	}
@@ -108,5 +125,20 @@ func TestGermanFeedbackAndHistory(t *testing.T) {
 		if strings.Contains(html, attempts[0].Reason) || strings.Contains(html, "Why this sentence?") {
 			t.Fatal("selection reason shown in UI")
 		}
+	}
+
+	form.Set("action", "retry")
+	editor := request(t, a, "/practice", form).Body.String()
+	if strings.Contains(editor, "readonly") || strings.Contains(editor, "Revise") || !strings.Contains(editor, "Check translation") {
+		t.Fatal(editor)
+	}
+	form.Set("action", "check")
+	form.Set("answer", "Ich gehe mit meiner Schwester zum Markt.")
+	if !strings.Contains(request(t, a, "/practice", form).Body.String(), "Correct") {
+		t.Fatal("replacement answer was not graded")
+	}
+	updated, err := a.attempts("German")
+	if err != nil || len(updated) != 1 || updated[0].ID != attempts[0].ID || updated[0].Answer != form.Get("answer") {
+		t.Fatal(updated, err)
 	}
 }

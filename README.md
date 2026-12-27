@@ -4,7 +4,7 @@ Run `go run .` from this directory with Go 1.24 or later, then open http://local
 
 Practice starts in French. Switch languages above the sentence. Submit with Ctrl+Enter or the Check translation button. Select a history entry to see its feedback.
 
-The local mock uses 16 prompts per language and a finite set of accepted answers. Valid translations outside that set may receive a correction. The assessment, planning, generation and evaluation stages live in `practice/`. A live model requires provider integration before an API key can be used.
+Copy `.env.example` to `.env` and set `OPENAI_API_KEY` before starting the app. An existing environment variable takes precedence. The app selects sentences locally and sends the sentence, language, practice focus and answer to OpenAI for feedback using `gpt-4.1-mini`. If the key is missing, set it, restart the app and select Retry on the saved answer.
 
 The app stores practice history and unfinished attempts in `practice.db`. Stop the app before committing the database to the repository. History includes a CSV download.
 

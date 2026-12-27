@@ -1,3 +1,27 @@
+const themeButton = document.querySelector(".theme")
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme
+  themeButton.title = theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+  themeButton.setAttribute("aria-label", themeButton.title)
+}
+
+try {
+  setTheme(localStorage.getItem("theme") === "light" ? "light" : "dark")
+} catch {
+  setTheme("dark")
+}
+
+themeButton.addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"
+  setTheme(theme)
+  try {
+    localStorage.setItem("theme", theme)
+  } catch {
+    // The switch still works when browser storage is disabled.
+  }
+})
+
 document.addEventListener("keydown", event => {
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && event.target.matches("textarea:not([readonly])")) {
     event.preventDefault()
@@ -14,7 +38,7 @@ document.addEventListener("submit", async event => {
   event.preventDefault()
   const button = event.submitter
   const data = new URLSearchParams(new FormData(event.target, button))
-  const feedback = ["check", "retry"].includes(button.value)
+  const feedback = ["check", "recheck"].includes(button.value)
   const section = document.querySelector("#practice")
   if (section.inert) return
   section.inert = true

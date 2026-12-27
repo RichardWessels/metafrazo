@@ -4,6 +4,10 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"os"
+	"strings"
+
+	"github.com/joho/godotenv"
 
 	_ "modernc.org/sqlite"
 )
@@ -15,12 +19,15 @@ func main() {
 }
 
 func run() error {
+	if err := godotenv.Load(); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	db, err := sql.Open("sqlite", "practice.db")
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	app, err := open(db)
+	app, err := open(db, strings.TrimSpace(os.Getenv("OPENAI_API_KEY")))
 	if err != nil {
 		return err
 	}

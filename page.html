@@ -2,6 +2,15 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>μεταφράζω · Translation practice</title><link rel="stylesheet" href="/assets/style.css"><script defer src="/assets/app.js"></script></head>
 <body><header><nav><a class="brand" href="/"><span lang="el">μεταφράζω</span></a>
+<button type="button" class="theme" aria-label="Switch to light mode" title="Switch to light mode">
+<svg class="sun" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+<circle cx="12" cy="12" r="4.5"/>
+<path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+</svg>
+<svg class="moon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+<path d="M11 3a9 9 0 1 0 10 10A8 8 0 0 1 11 3Z"/>
+</svg>
+</button>
 <a href="/history" class="history"{{if .Review}} aria-current="page"{{end}}>
 <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
@@ -30,15 +39,23 @@
 <h1>{{.Current.English}}</h1>
 <form action="/practice" method="post" id="translation">
 <input type="hidden" name="language" value="{{.Language}}"><input type="hidden" name="id" value="{{.Current.ID}}">
+<div class="editor">
 <textarea name="answer" aria-label="Your translation" placeholder="Type your translation here…" required maxlength="8000" {{if .Current.Answer}}readonly{{end}}>{{.Current.Answer}}</textarea>
+</div>
 <div id="feedback" aria-live="polite">{{template "feedback" .}}</div>
 </form></div></article>
-<footer>Practice mode · Mock evaluation</footer></section>{{end}}
+</section>{{end}}
 {{define "feedback"}}
 {{if .Current.Verdict}}<div class="result"><b class="{{.Current.Verdict}}">{{.Current.Verdict}}</b>
 <div class="label">Suggested translation</div><strong>{{.Current.Suggestion}}</strong><p>{{.Current.Feedback}}</p>
-{{if .Current.Topic}}<small>Mock evaluation recognizes a limited set of translations.</small>{{end}}</div>
-<button class="primary" name="action" value="next">Next <span>→</span></button>
-{{else if .Current.Answer}}<p>Your answer is saved. Evaluation is incomplete.</p><button class="primary" name="action" value="retry">Retry</button>
+</div>
+<div class="actions"><button name="action" value="retry">Retry</button>
+<button class="primary" name="action" value="next">Next <span>→</span></button></div>
+{{else if .Current.Answer}}<p>Your answer is saved.
+{{if or (eq .Current.Feedback "Set") (eq .Current.Feedback "Check")}}{{.Current.Feedback}} <code>OPENAI_API_KEY</code> in <code>.env</code>, restart the app and retry.
+{{else if .Current.Feedback}}{{.Current.Feedback}}
+{{else}}Evaluation is incomplete.{{end}}</p>
+<div class="actions"><button name="action" value="retry">Retry</button>
+<button class="primary" name="action" value="recheck">Retry evaluation</button></div>
 {{else}}<div class="actions"><small><kbd>Ctrl</kbd> + <kbd>Enter</kbd></small><button class="primary" name="action" value="check">Check translation <span>→</span></button></div>{{end}}
 {{end}}
