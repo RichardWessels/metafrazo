@@ -5,6 +5,7 @@ import (
 	"embed"
 	"html/template"
 	"net/http"
+	"strings"
 	"sync"
 
 	"metafrazo/practice"
@@ -31,6 +32,7 @@ type page struct {
 	Count           int
 	Review          bool
 	GenerationError string
+	PracticeRequest string
 }
 
 //go:embed schema.sql
@@ -165,9 +167,21 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	grading := action == "check" || action == "recheck"
+	if err := a.db.QueryRow("SELECT custom_prompt FROM practice_settings WHERE id=1").Scan(&p.PracticeRequest); err != nil {
+		return err
+	}
+	if r.PostForm.Has("practiceRequest") {
+		request := strings.TrimSpace(r.PostForm.Get("practiceRequest"))
+		if request != p.PracticeRequest {
+			if _, err := a.db.Exec("UPDATE practice_settings SET custom_prompt=? WHERE id=1", request); err != nil {
+				return err
+			}
+			p.PracticeRequest = request
+		}
+	}
 	skip := action == "skip" && p.Current.Answer == "" && p.Current.Verdict == ""
 	if len(list) == 0 || skip || (action == "next" && p.Current.Verdict != "") {
-		next, err := practice.Generate(lang, list, a.complete)
+		next, err := practice.GenerateWithRequest(lang, list, p.PracticeRequest, a.complete)
 		if err != nil {
 			p.GenerationError = err.Error()
 		} else {

@@ -166,6 +166,60 @@ func TestSkipExercise(t *testing.T) {
 	}
 }
 
+func TestCustomExercise(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "practice.db")
+	a := testApp(t, path)
+	initial := request(t, a, "/", nil).Body.String()
+	if !strings.Contains(initial, `placeholder="Insert custom instructions"`) || strings.Contains(initial, "data-custom") {
+		t.Fatal("missing practice request")
+	}
+	const preference = "Three sentences to join with connectors"
+	const passage = "It rained. We stayed home. We played cards."
+	fail := true
+	a.complete = func(prompt string, input, output any) error {
+		data := input.(practice.Generation)
+		if data.PracticeRequest != preference || strings.Contains(prompt, preference) || !strings.Contains(prompt, "PracticeRequest") {
+			t.Fatal("unexpected generation request", data, prompt)
+		}
+		if fail {
+			return errors.New("generation failed")
+		}
+		return json.Unmarshal([]byte(`{"english":"It rained. We stayed home. We played cards.","focus":"connectors"}`), output)
+	}
+	form := url.Values{"language": {"French"}, "id": {currentID(t, a, "French")}, "action": {"skip"}, "practiceRequest": {" " + preference}}
+	failed := request(t, a, "/practice", form).Body.String()
+	if !strings.Contains(failed, preference) || !strings.Contains(failed, "generation failed") {
+		t.Fatal("lost practice request on failure")
+	}
+	fail = false
+	html := request(t, a, "/practice", form).Body.String()
+	attempts, err := a.attempts("French")
+	if err != nil || len(attempts) != 1 || attempts[0].Focus != "connectors" || !strings.Contains(html, passage) || !strings.Contains(html, "data-custom") {
+		t.Fatal("unexpected customized exercise", attempts, err)
+	}
+	a = testApp(t, path)
+	if !strings.Contains(request(t, a, "/", nil).Body.String(), preference) {
+		t.Fatal("custom prompt lost after restart")
+	}
+	form.Set("id", attempts[0].ID)
+	form.Del("practiceRequest")
+	complete := a.complete
+	a.complete = func(prompt string, input, output any) error {
+		if input.(practice.Generation).PracticeRequest != preference {
+			t.Fatal("custom prompt missing from next generation")
+		}
+		return complete(prompt, input, output)
+	}
+	request(t, a, "/practice", form)
+	a.complete = complete
+	form.Set("id", currentID(t, a, "French"))
+	form.Set("practiceRequest", " ")
+	html = request(t, a, "/practice", form).Body.String()
+	if strings.Contains(html, "data-custom") || strings.Contains(html, preference) {
+		t.Fatal("custom prompt still active after clearing")
+	}
+}
+
 func TestRetryAfterRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "practice.db")
 	a := testApp(t, path)

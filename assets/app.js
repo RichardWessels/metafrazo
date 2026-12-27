@@ -63,11 +63,12 @@ if (deletion) {
 }
 
 const practiceStatus = document.querySelector("#practice-status")
-const generating = "Generating sentence…"
+const generating = "Generating exercise…"
 
-document.addEventListener("click", event => {
-  if (event.target.closest("#retry-generation") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-    practiceStatus.textContent = generating
+document.addEventListener("input", event => {
+  if (event.target.name === "practiceRequest") {
+    const value = event.target.value.trim()
+    document.querySelector("#practice").toggleAttribute("data-custom", Boolean(value))
   }
 })
 

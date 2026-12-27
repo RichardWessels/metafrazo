@@ -229,6 +229,38 @@ textarea {
 textarea:focus { border-color: var(--mint); outline: 3px solid #81f4dc25; outline-offset: 0 }
 textarea::placeholder { color: #99a8c1 }
 textarea:read-only { color: #c5cfe1 }
+.practice-request { margin-top: 22px; color: var(--muted) }
+.practice-request summary { cursor: pointer }
+.prompt-state { display: none }
+[data-custom] .prompt-state {
+  display: inline;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-custom] .practice-request summary::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 0 4px #81f4dc20;
+}
+.practice-request input {
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--editor);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--ink);
+  font: inherit;
+}
+.practice-request input::placeholder { color: var(--muted) }
 #feedback { margin-top: 22px }
 #feedback code { font-family: var(--mono) }
 

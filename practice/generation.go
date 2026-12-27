@@ -13,17 +13,25 @@ var generationText string
 var generationPrompt = template.Must(template.New("generation").Parse(generationText))
 
 type Generation struct {
-	Language      string
-	Plan          Plan
-	Assessment    []Observation
-	Evidence      []Attempt
-	RecentPrompts []string
-	RetryReason   string `json:",omitempty"`
+	Language        string
+	Plan            Plan
+	Assessment      []Observation
+	Evidence        []Attempt
+	RecentPrompts   []string
+	RetryReason     string `json:",omitempty"`
+	PracticeRequest string `json:",omitempty"`
 }
 
 func Generate(language string, history []Attempt, complete func(string, any, any) error) (Attempt, error) {
+	return GenerateWithRequest(language, history, "", complete)
+}
+
+func GenerateWithRequest(language string, history []Attempt, request string, complete func(string, any, any) error) (Attempt, error) {
 	assessment := Assess(history)
-	input := Generation{Language: language, Plan: Choose(assessment), Assessment: assessment}
+	input := Generation{Language: language, Plan: Choose(assessment), Assessment: assessment, PracticeRequest: strings.TrimSpace(request)}
+	if input.PracticeRequest != "" {
+		input.Plan = Plan{Reason: "Practise the requested exercise."}
+	}
 	included := map[string]bool{}
 	for _, observation := range assessment {
 		for _, id := range observation.Evidence {

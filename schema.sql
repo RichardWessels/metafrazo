@@ -20,3 +20,10 @@ CREATE TABLE IF NOT EXISTS preferences (
 
 INSERT OR IGNORE INTO preferences (id, language)
 VALUES (1, 'French');
+
+CREATE TABLE IF NOT EXISTS practice_settings (
+    id INTEGER PRIMARY KEY,
+    custom_prompt TEXT NOT NULL DEFAULT ''
+);
+
+INSERT OR IGNORE INTO practice_settings (id) VALUES (1);

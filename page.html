@@ -37,9 +37,10 @@
 {{else}}<p>Your attempts will appear here.</p>{{end}}
 <a href="/">← Back to practice</a>
 {{else}}<div id="practice-status" role="status"></div>
-{{template "practice" .}}{{end}}</main></body></html>{{end}}
+{{template "practice" .}}
+{{end}}</main></body></html>{{end}}
 
-{{define "practice"}}<section id="practice">
+{{define "practice"}}<section id="practice" {{if .PracticeRequest}}data-custom{{end}}>
 <div class="bar"><form class="languages" action="/practice" method="post">
 <button name="language" value="French" aria-pressed="{{eq .Language "French"}}"><i class="fr"></i>Français</button>
 <button name="language" value="German" aria-pressed="{{eq .Language "German"}}"><i class="de"></i>Deutsch</button>
@@ -54,8 +55,18 @@
 <textarea name="answer" aria-label="Your translation" placeholder="Type your translation here…" required maxlength="8000" {{if .Current.Answer}}readonly{{end}}>{{.Current.Answer}}</textarea>
 </div>
 <div id="feedback" aria-live="polite">{{template "feedback" .}}</div>
-</form>{{else}}<a class="primary" href="/" id="retry-generation">Retry</a>{{end}}</div></article>
+{{template "practice-request" .}}
+</form>{{else}}<form action="/practice" method="post">
+<button class="primary" id="retry-generation">Retry</button>
+{{template "practice-request" .}}
+</form>{{end}}</div></article>
 </section>{{end}}
+{{define "practice-request"}}
+<details class="practice-request" {{if .PracticeRequest}}open{{end}}>
+<summary>Custom prompt<span class="prompt-state"> active</span></summary>
+<input name="practiceRequest" aria-label="Custom prompt" maxlength="1000" value="{{.PracticeRequest}}" placeholder="Insert custom instructions">
+</details>
+{{end}}
 {{define "feedback"}}
 {{if .Current.Verdict}}<div class="result"><b class="{{.Current.Verdict}}">{{.Current.Verdict}}</b>
 <div class="label">Suggested translation</div><strong>{{.Current.Suggestion}}</strong><p>{{.Current.Feedback}}</p>
