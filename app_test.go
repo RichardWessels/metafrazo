@@ -95,6 +95,30 @@ func request(t *testing.T, a *app, path string, form url.Values) *httptest.Respo
 	return w
 }
 
+func TestSkipExercise(t *testing.T) {
+	a := testApp(t, filepath.Join(t.TempDir(), "practice.db"))
+	a.evaluate = func(x practice.Attempt) (practice.Attempt, error) {
+		t.Fatal("skip triggered evaluation")
+		return x, nil
+	}
+	initial := request(t, a, "/", nil).Body.String()
+	if !strings.Contains(initial, `value="skip" formnovalidate`) {
+		t.Fatal("missing skip button")
+	}
+	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"skip"}}
+	updated := request(t, a, "/practice", form).Body.String()
+	attempts, err := a.attempts("French")
+	if err != nil || len(attempts) != 1 || attempts[0].ID == 1 || attempts[0].Answer != "" {
+		t.Fatalf("unexpected history after skip: %v, %v", attempts, err)
+	}
+	prompt := attempts[0].English
+	if strings.Contains(initial, prompt) || !strings.Contains(updated, prompt) ||
+		!strings.Contains(updated, "Sentence <strong>1</strong>") ||
+		!strings.Contains(request(t, a, "/", nil).Body.String(), prompt) {
+		t.Fatal("skip did not replace the current sentence")
+	}
+}
+
 func TestRetryAfterRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "practice.db")
 	a := testApp(t, path)

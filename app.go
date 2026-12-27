@@ -192,12 +192,15 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	grading := action == "check" || action == "recheck"
-	if len(list) == 0 || (action == "next" && p.Current.Verdict != "") {
-		p.Current, err = a.createAttempt(lang, list)
+	skip := action == "skip" && p.Current.Answer == "" && p.Current.Verdict == ""
+	if len(list) == 0 || skip || (action == "next" && p.Current.Verdict != "") {
+		p.Current, err = a.createAttempt(lang, list, skip)
 		if err != nil {
 			return err
 		}
-		p.Count++
+		if !skip {
+			p.Count++
+		}
 	} else if action == "retry" {
 		_, err := a.db.Exec(`UPDATE attempts SET answer='', verdict='', suggestion='', feedback='', topic='', used=0 WHERE id=?`, p.Current.ID)
 		if err != nil {
@@ -226,18 +229,31 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 	return views.ExecuteTemplate(w, "page", p)
 }
 
-func (a *app) createAttempt(lang string, history []practice.Attempt) (practice.Attempt, error) {
+func (a *app) createAttempt(lang string, history []practice.Attempt, skip bool) (practice.Attempt, error) {
 	next, err := practice.Generate(lang, history)
 	if err != nil {
 		return next, err
 	}
-	result, err := a.db.Exec("INSERT INTO attempts(language,english,focus,reason) VALUES(?,?,?,?)",
+	tx, err := a.db.Begin()
+	if err != nil {
+		return next, err
+	}
+	defer tx.Rollback()
+	if skip {
+		if _, err := tx.Exec("DELETE FROM attempts WHERE id=?", history[0].ID); err != nil {
+			return next, err
+		}
+	}
+	result, err := tx.Exec("INSERT INTO attempts(language,english,focus,reason) VALUES(?,?,?,?)",
 		lang, next.English, next.Focus, next.Reason)
 	if err != nil {
 		return next, err
 	}
 	next.ID, err = result.LastInsertId()
-	return next, err
+	if err != nil {
+		return next, err
+	}
+	return next, tx.Commit()
 }
 
 func (a *app) gradeAttempt(attempt *practice.Attempt, action, answer string) error {

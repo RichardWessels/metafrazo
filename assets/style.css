@@ -132,6 +132,7 @@ a:hover, summary:hover { color: var(--mint) }
 
 main { width: min(780px, 92%); margin: 54px auto }
 .bar, .actions { justify-content: space-between; gap: 12px }
+.actions:has([value="skip"]) { flex-direction: row-reverse }
 .bar { margin-bottom: 20px }
 .languages { border-radius: 19px; padding: 5px }
 .languages button { color: var(--muted) }
@@ -211,7 +212,11 @@ textarea:read-only { color: #c5cfe1 }
 }
 .primary:hover { background: #b6fff1 }
 .primary span { font-size: 21px; line-height: 1 }
-kbd { border: 1px solid var(--border); padding: 4px 7px; border-radius: 6px }
+.shortcut-below {
+  display: block;
+  text-align: right;
+  margin-top: 8px;
+}
 footer { text-align: center; margin: 22px 0; font-size: 12px }
 
 .result {
@@ -312,7 +317,8 @@ summary small { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 5px }
   h1 { font-size: 26px }
   .languages button { padding: 10px 8px; font-size: 12px; gap: 6px }
   .count { font-size: 12px }
-  .actions small { display: none }
+  .primary { padding-inline: 12px }
+  .actions [value="skip"] { padding-inline: 8px }
   textarea { font-size: 16px; padding-left: 36px }
   .editor::before { left: 14px; font-size: 16px }
   .delete-attempt { padding: 0 12px }

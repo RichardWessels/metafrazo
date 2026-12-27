@@ -66,5 +66,12 @@
 {{else}}Evaluation is incomplete.{{end}}</p>
 <div class="actions"><button name="action" value="retry">Retry</button>
 <button class="primary" name="action" value="recheck">Retry evaluation</button></div>
-{{else}}<div class="actions"><small><kbd>Ctrl</kbd> + <kbd>Enter</kbd></small><button class="primary" name="action" value="check">Check translation <span>→</span></button></div>{{end}}
+{{else}}<div class="actions">
+<button class="primary" name="action" value="check" aria-keyshortcuts="Control+Enter Meta+Enter">
+Check translation
+</button>
+<button name="action" value="skip" formnovalidate>Skip</button>
+</div>
+<small class="shortcut-below">Ctrl + Enter</small>
+{{end}}
 {{end}}
