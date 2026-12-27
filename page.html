@@ -44,7 +44,7 @@
 <div class="bar"><form class="languages" action="/practice" method="post">
 <button name="language" value="French" aria-pressed="{{eq .Language "French"}}"><i class="fr"></i>Français</button>
 <button name="language" value="German" aria-pressed="{{eq .Language "German"}}"><i class="de"></i>Deutsch</button>
-</form><div class="count">Sentence <strong>{{.Count}}</strong></div></div>
+</form>{{template "counts" .}}</div>
 <article>
 <div class="content"><div class="label">Translate into {{.Language}}</div>
 {{if .GenerationError}}<p role="alert">{{if or (eq .GenerationError "Set") (eq .GenerationError "Check")}}{{.GenerationError}} <code>OPENAI_API_KEY</code> in <code>.env</code>, restart the app and retry.{{else}}{{.GenerationError}}{{end}}</p>{{end}}
@@ -67,6 +67,8 @@
 <input name="practiceRequest" aria-label="Custom prompt" maxlength="1000" value="{{.PracticeRequest}}" placeholder="Insert custom instructions">
 </details>
 {{end}}
+{{define "counts"}}<div class="count" aria-live="polite">Total <strong>{{.Total}}</strong><div>Today <strong>{{.Today}}</strong></div></div>{{end}}
+{{define "graded"}}{{template "counts" .}}<div id="feedback" aria-live="polite">{{template "feedback" .}}</div>{{end}}
 {{define "feedback"}}
 {{if .Current.Verdict}}<div class="result"><b class="{{.Current.Verdict}}">{{.Current.Verdict}}</b>
 <div class="label">Suggested translation</div><strong>{{.Current.Suggestion}}</strong><p>{{.Current.Feedback}}</p>

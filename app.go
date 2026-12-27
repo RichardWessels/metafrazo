@@ -29,7 +29,8 @@ type page struct {
 	Language        string
 	Current         practice.Attempt
 	History         []practice.Attempt
-	Count           int
+	Total           int
+	Today           int
 	Review          bool
 	GenerationError string
 	PracticeRequest string
@@ -43,6 +44,9 @@ func open(db *sql.DB, key, model string) (*app, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
 	}
+	if err := migrateTranslationDates(db); err != nil {
+		return nil, err
+	}
 	a := &app{ServeMux: http.NewServeMux(), db: db, complete: openAI(key, model), missingKey: key == ""}
 	a.Handle("GET /assets/", http.FileServerFS(files))
 	a.HandleFunc("GET /{$}", serve(a.handlePractice))
@@ -52,6 +56,27 @@ func open(db *sql.DB, key, model string) (*app, error) {
 	a.HandleFunc("POST /history/{id}/delete", serve(a.deleteAttempts))
 	a.HandleFunc("GET /csv", serve(a.csv))
 	return a, nil
+}
+
+func migrateTranslationDates(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var exists bool
+	err = tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM pragma_table_info('attempts') WHERE name='translated_at')`).Scan(&exists)
+	if err != nil || exists {
+		return err
+	}
+	if _, err := tx.Exec("ALTER TABLE attempts ADD COLUMN translated_at TEXT"); err != nil {
+		return err
+	}
+	// Older attempts only recorded the exercise creation time.
+	if _, err := tx.Exec("UPDATE attempts SET translated_at=date WHERE answer<>''"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (a *app) deleteAttempts(w http.ResponseWriter, r *http.Request) error {
@@ -155,7 +180,7 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	p := page{Language: lang, Count: len(list)}
+	p := page{Language: lang}
 	if len(list) > 0 {
 		p.Current = list[0]
 	}
@@ -189,9 +214,6 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 			if err != nil {
 				return err
 			}
-			if !skip {
-				p.Count++
-			}
 		}
 	} else if action == "retry" {
 		_, err := a.db.Exec(`UPDATE attempts SET answer='', verdict='', suggestion='', feedback='', topic='', used=0 WHERE id=?`, p.Current.ID)
@@ -208,9 +230,15 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 	if a.missingKey && p.Current.Verdict == "" && p.Current.Answer != "" {
 		p.Current.Feedback = missingKeyMessage
 	}
+	err = a.db.QueryRow(`SELECT count(*),
+		count(*) FILTER (WHERE date(translated_at, 'localtime')=date('now', 'localtime'))
+		FROM attempts WHERE language=? AND translated_at IS NOT NULL`, lang).Scan(&p.Total, &p.Today)
+	if err != nil {
+		return err
+	}
 	if r.Header.Get("X-Partial") == "true" {
 		if grading {
-			return views.ExecuteTemplate(w, "feedback", p)
+			return views.ExecuteTemplate(w, "graded", p)
 		}
 		return views.ExecuteTemplate(w, "practice", p)
 	}
@@ -246,7 +274,8 @@ func (a *app) createAttempt(next practice.Attempt, history []practice.Attempt, s
 
 func (a *app) gradeAttempt(attempt *practice.Attempt, action, answer string) error {
 	if action == "check" && attempt.Answer == "" && answer != "" {
-		if _, err := a.db.Exec("UPDATE attempts SET answer=? WHERE id=?", answer, attempt.ID); err != nil {
+		if _, err := a.db.Exec(`UPDATE attempts SET answer=?,
+			translated_at=COALESCE(translated_at, CURRENT_TIMESTAMP) WHERE id=?`, answer, attempt.ID); err != nil {
 			return err
 		}
 		attempt.Answer = answer

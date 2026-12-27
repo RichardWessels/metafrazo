@@ -160,7 +160,7 @@ func TestSkipExercise(t *testing.T) {
 	}
 	prompt := attempts[0].English
 	if strings.Contains(initial, prompt) || !strings.Contains(updated, prompt) ||
-		!strings.Contains(updated, "Sentence <strong>1</strong>") ||
+		!strings.Contains(updated, "Total <strong>0</strong>") ||
 		!strings.Contains(request(t, a, "/", nil).Body.String(), prompt) {
 		t.Fatal("skip did not replace the current sentence")
 	}
@@ -272,6 +272,32 @@ func TestMinorIssue(t *testing.T) {
 	if !strings.Contains(history, "Minor issue") {
 		t.Fatal(history)
 	}
+}
+
+func TestTranslationCounts(t *testing.T) {
+	a := testApp(t, ":memory:")
+	if _, err := a.db.Exec(`INSERT INTO attempts (id, language, english, focus, reason, answer, translated_at) VALUES
+		('one', 'French', 'Yes', '', '', 'Oui', CURRENT_TIMESTAMP),
+		('two', 'French', 'No', '', '', 'Non', CURRENT_TIMESTAMP),
+		('old', 'French', 'Yesterday', '', '', 'Hier', datetime('now', '-1 day'))`); err != nil {
+		t.Fatal(err)
+	}
+	check := func(form url.Values, total, today string) {
+		t.Helper()
+		html := request(t, a, "/practice", form).Body.String()
+		if !strings.Contains(html, "Total <strong>"+total+"</strong>") ||
+			!strings.Contains(html, "Today <strong>"+today+"</strong>") {
+			t.Fatalf("expected %s total and %s today, got %s", total, today, html)
+		}
+	}
+	check(url.Values{"language": {"French"}}, "3", "2")
+	check(url.Values{"language": {"German"}}, "0", "0")
+	form := url.Values{"language": {"German"}, "id": {currentID(t, a, "German")}, "answer": {"Hallo"}}
+	for _, action := range []string{"check", "retry", "check", "next"} {
+		form.Set("action", action)
+		check(form, "1", "1")
+	}
+	check(url.Values{"language": {"French"}}, "3", "2")
 }
 
 func TestGermanFeedbackAndHistory(t *testing.T) {

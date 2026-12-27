@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS attempts (
     id TEXT PRIMARY KEY NOT NULL,
     date TEXT DEFAULT CURRENT_TIMESTAMP,
+    translated_at TEXT,
     language TEXT,
     english TEXT,
     focus TEXT,

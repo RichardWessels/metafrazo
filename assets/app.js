@@ -30,10 +30,10 @@ if (/Mac|iPhone|iPad/.test(navigator.platform)) {
 
 document.addEventListener("keydown", event => {
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey &&
-      !event.isComposing && event.target.matches("textarea:not([readonly])")) {
-    const form = event.target.form
+      !event.isComposing) {
+    const form = document.getElementById("translation")
     const action = event.shiftKey ? "skip" : "check"
-    const button = form.querySelector(`button[value="${action}"]`)
+    const button = form?.querySelector(`button[value="${action}"]`)
     if (!button) return
     event.preventDefault()
     if (!event.repeat) form.requestSubmit(button)
@@ -117,7 +117,9 @@ document.addEventListener("submit", async event => {
     const html = await response.text()
     if (feedback) {
       document.querySelector("textarea").readOnly = true
-      document.querySelector("#feedback").innerHTML = html
+      const update = new DOMParser().parseFromString(html, "text/html")
+      section.querySelector(".count").innerHTML = update.querySelector(".count").innerHTML
+      document.querySelector("#feedback").innerHTML = update.querySelector("#feedback").innerHTML
     } else {
       section.outerHTML = html
     }

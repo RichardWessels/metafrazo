@@ -197,6 +197,7 @@ i.fr, i.de { width: 21px; height: 14px; border-radius: 3px }
   color: var(--muted);
 }
 
+.count { text-align: right }
 .count strong { color: var(--accent) }
 article, .delete-attempt {
   border-radius: 26px;
