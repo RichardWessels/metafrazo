@@ -24,7 +24,7 @@ type Generation struct {
 func Generate(language string, history []Attempt, complete func(string, any, any) error) (Attempt, error) {
 	assessment := Assess(history)
 	input := Generation{Language: language, Plan: Choose(assessment), Assessment: assessment}
-	included := map[int64]bool{}
+	included := map[string]bool{}
 	for _, observation := range assessment {
 		for _, id := range observation.Evidence {
 			included[id] = true

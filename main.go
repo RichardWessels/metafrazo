@@ -2,6 +2,8 @@ package main
 
 import (
 	"database/sql"
+	"errors"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -19,7 +21,7 @@ func main() {
 }
 
 func run() error {
-	if err := godotenv.Load(); err != nil && !os.IsNotExist(err) {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	db, err := sql.Open("sqlite", "practice.db")

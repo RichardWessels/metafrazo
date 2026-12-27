@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func testApp(t *testing.T, path string) *app {
@@ -54,10 +56,24 @@ func testApp(t *testing.T, path string) *app {
 	return a
 }
 
+func currentID(t *testing.T, a *app, language string) string {
+	t.Helper()
+	attempts, err := a.attempts(language)
+	if err != nil || len(attempts) == 0 {
+		t.Fatalf("missing attempt for %s: %v", language, err)
+	}
+	id, err := uuid.Parse(attempts[0].ID)
+	if err != nil || id.Version() != 4 {
+		t.Fatalf("expected UUIDv4, got %q", attempts[0].ID)
+	}
+	return attempts[0].ID
+}
+
 func TestDeleteSelectedAttempts(t *testing.T) {
 	a := testApp(t, ":memory:")
-	if _, err := a.db.Exec(`INSERT INTO attempts (language, english, focus, reason)
-		VALUES ('French', 'First', '', ''), ('French', 'Second', '', ''), ('French', 'Third', '', '')`); err != nil {
+	first, second, third := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	if _, err := a.db.Exec(`INSERT INTO attempts (id, language, english, focus, reason)
+		VALUES (?, 'French', 'First', '', ''), (?, 'French', 'Second', '', ''), (?, 'French', 'Third', '', '')`, first, second, third); err != nil {
 		t.Fatal(err)
 	}
 	history := request(t, a, "/history", nil).Body.String()
@@ -70,8 +86,8 @@ func TestDeleteSelectedAttempts(t *testing.T) {
 		remaining int
 	}{
 		{"", 400, 3},
-		{"id=1&id=bad", 400, 3},
-		{"id=1&id=3", 303, 1},
+		{"id=" + first + "&id=bad", 400, 3},
+		{"id=" + first + "&id=" + third, 303, 1},
 	} {
 		req := httptest.NewRequest("POST", "/history/delete", strings.NewReader(test.body))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -81,7 +97,7 @@ func TestDeleteSelectedAttempts(t *testing.T) {
 			t.Fatalf("%q returned %d", test.body, w.Code)
 		}
 		attempts, err := a.attempts("")
-		if err != nil || len(attempts) != test.remaining || (test.remaining == 1 && attempts[0].ID != 2) {
+		if err != nil || len(attempts) != test.remaining || (test.remaining == 1 && attempts[0].ID != second) {
 			t.Fatalf("%q left %v, %v", test.body, attempts, err)
 		}
 	}
@@ -93,7 +109,7 @@ func TestMissingAPIKey(t *testing.T) {
 	a.complete = openAI("", defaultModel)
 	a.missingKey = true
 	request(t, a, "/", nil)
-	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"check"}, "answer": {"Bonjour"}}
+	form := url.Values{"language": {"French"}, "id": {currentID(t, a, "French")}, "action": {"check"}, "answer": {"Bonjour"}}
 	html := request(t, a, "/practice", form).Body.String()
 	if !strings.Contains(html, "Set <code>OPENAI_API_KEY</code> in <code>.env</code>") || !strings.Contains(html, "Retry") {
 		t.Fatal(html)
@@ -135,10 +151,10 @@ func TestSkipExercise(t *testing.T) {
 	if !strings.Contains(initial, `value="skip" formnovalidate`) {
 		t.Fatal("missing skip button")
 	}
-	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"skip"}}
+	form := url.Values{"language": {"French"}, "id": {currentID(t, a, "French")}, "action": {"skip"}}
 	updated := request(t, a, "/practice", form).Body.String()
 	attempts, err := a.attempts("French")
-	if err != nil || len(attempts) != 1 || attempts[0].ID == 1 || attempts[0].Answer != "" {
+	if err != nil || len(attempts) != 1 || attempts[0].ID == form.Get("id") || attempts[0].Answer != "" {
 		t.Fatalf("unexpected history after skip: %v, %v", attempts, err)
 	}
 	prompt := attempts[0].English
@@ -161,7 +177,7 @@ func TestRetryAfterRestart(t *testing.T) {
 		}
 		return errors.New("offline")
 	}
-	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"check"}, "answer": {answer}}
+	form := url.Values{"language": {"French"}, "id": {currentID(t, a, "French")}, "action": {"check"}, "answer": {answer}}
 	if !strings.Contains(request(t, a, "/practice", form).Body.String(), "Retry") {
 		t.Fatal("missing retry")
 	}
@@ -192,7 +208,7 @@ func TestRetryAfterRestart(t *testing.T) {
 func TestMinorIssue(t *testing.T) {
 	a := testApp(t, ":memory:")
 	request(t, a, "/practice", url.Values{"language": {"German"}})
-	form := url.Values{"language": {"German"}, "id": {"1"}, "action": {"check"}, "answer": {"ich gehe mit meiner Schwester zum Markt."}}
+	form := url.Values{"language": {"German"}, "id": {currentID(t, a, "German")}, "action": {"check"}, "answer": {"ich gehe mit meiner Schwester zum Markt."}}
 	feedback := request(t, a, "/practice", form).Body.String()
 	if !strings.Contains(feedback, "Minor issue") || !strings.Contains(feedback, "capitalization") {
 		t.Fatal(feedback)
@@ -209,7 +225,7 @@ func TestGermanFeedbackAndHistory(t *testing.T) {
 	if !strings.Contains(page, "Translate into German") || !strings.Contains(page, "market") {
 		t.Fatal(page)
 	}
-	form := url.Values{"language": {"German"}, "id": {"1"}, "action": {"check"}, "answer": {"Ich gehe mit meine Schwester zum Markt."}}
+	form := url.Values{"language": {"German"}, "id": {currentID(t, a, "German")}, "action": {"check"}, "answer": {"Ich gehe mit meine Schwester zum Markt."}}
 	feedback := request(t, a, "/practice", form).Body.String()
 	if !strings.Contains(feedback, "Incorrect") || !strings.Contains(feedback, "mit meiner Schwester") {
 		t.Fatal(feedback)
@@ -256,10 +272,10 @@ func TestGenerationFailureKeepsCurrentExercise(t *testing.T) {
 	a.complete = func(_ string, input, output any) error {
 		return json.Unmarshal([]byte(`{"English":"I take the train!","Focus":"present tense"}`), output)
 	}
-	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"skip"}}
+	form := url.Values{"language": {"French"}, "id": {currentID(t, a, "French")}, "action": {"skip"}}
 	html := request(t, a, "/practice", form).Body.String()
 	attempts, err := a.attempts("French")
-	if err != nil || len(attempts) != 1 || attempts[0].ID != 1 || !strings.Contains(html, "repeated a recent prompt") {
+	if err != nil || len(attempts) != 1 || attempts[0].ID != form.Get("id") || !strings.Contains(html, "repeated a recent prompt") {
 		t.Fatal(attempts, err, html)
 	}
 }

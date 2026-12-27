@@ -5,11 +5,11 @@ import (
 	"embed"
 	"html/template"
 	"net/http"
-	"strconv"
-	"strings"
 	"sync"
 
 	"metafrazo/practice"
+
+	"github.com/google/uuid"
 )
 
 //go:embed page.html assets/*
@@ -41,9 +41,6 @@ func open(db *sql.DB, key, model string) (*app, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
 	}
-	if err := preserveAttemptIDs(db); err != nil {
-		return nil, err
-	}
 	a := &app{ServeMux: http.NewServeMux(), db: db, complete: openAI(key, model), missingKey: key == ""}
 	a.Handle("GET /assets/", http.FileServerFS(files))
 	a.HandleFunc("GET /{$}", serve(a.handlePractice))
@@ -53,35 +50,6 @@ func open(db *sql.DB, key, model string) (*app, error) {
 	a.HandleFunc("POST /history/{id}/delete", serve(a.deleteAttempts))
 	a.HandleFunc("GET /csv", serve(a.csv))
 	return a, nil
-}
-
-// Upgrade existing databases so stale forms cannot target a reused attempt ID.
-func preserveAttemptIDs(db *sql.DB) error {
-	var definition string
-	if err := db.QueryRow("SELECT sql FROM sqlite_schema WHERE name='attempts'").Scan(&definition); err != nil {
-		return err
-	}
-	if strings.Contains(definition, "AUTOINCREMENT") {
-		return nil
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.Exec("ALTER TABLE attempts RENAME TO old_attempts"); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(schema); err != nil {
-		return err
-	}
-	if _, err := tx.Exec("INSERT INTO attempts SELECT * FROM old_attempts"); err != nil {
-		return err
-	}
-	if _, err := tx.Exec("DROP TABLE old_attempts"); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 func (a *app) deleteAttempts(w http.ResponseWriter, r *http.Request) error {
@@ -98,8 +66,8 @@ func (a *app) deleteAttempts(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	for _, value := range ids {
-		id, err := strconv.ParseInt(value, 10, 64)
-		if err != nil || id < 1 {
+		id, err := uuid.Parse(value)
+		if err != nil || id.Version() != 4 || id.String() != value {
 			http.Error(w, "Invalid attempt ID", http.StatusBadRequest)
 			return nil
 		}
@@ -126,7 +94,7 @@ func (a *app) deleteAttempts(w http.ResponseWriter, r *http.Request) error {
 func (a *app) attempts(language string) ([]practice.Attempt, error) {
 	rows, err := a.db.Query(`
  SELECT id, date, language, english, focus, reason, answer, verdict, suggestion, feedback, topic, used
- FROM attempts WHERE language=? OR ?='' ORDER BY id DESC`, language, language)
+ FROM attempts WHERE language=? OR ?='' ORDER BY rowid DESC`, language, language)
 	if err != nil {
 		return nil, err
 	}
@@ -186,8 +154,8 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 		p.Current = list[0]
 	}
 	if action != "" {
-		id, err := strconv.ParseInt(r.PostForm.Get("id"), 10, 64)
-		if err != nil || len(list) == 0 || id != p.Current.ID || r.PostForm.Get("language") != lang {
+		id := r.PostForm.Get("id")
+		if len(list) == 0 || id != p.Current.ID || r.PostForm.Get("language") != lang {
 			http.Error(w, "This attempt has changed. Reload to continue.", http.StatusConflict)
 			return nil
 		}
@@ -246,13 +214,13 @@ func (a *app) createAttempt(next practice.Attempt, history []practice.Attempt, s
 			return next, err
 		}
 	}
-	result, err := tx.Exec("INSERT INTO attempts(language,english,focus,reason) VALUES(?,?,?,?)",
-		next.Language, next.English, next.Focus, next.Reason)
+	id, err := uuid.NewRandom()
 	if err != nil {
 		return next, err
 	}
-	next.ID, err = result.LastInsertId()
-	if err != nil {
+	next.ID = id.String()
+	if _, err := tx.Exec("INSERT INTO attempts(id,language,english,focus,reason) VALUES(?,?,?,?,?)",
+		next.ID, next.Language, next.English, next.Focus, next.Reason); err != nil {
 		return next, err
 	}
 	return next, tx.Commit()

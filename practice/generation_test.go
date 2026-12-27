@@ -8,9 +8,9 @@ import (
 
 func TestGenerationContext(t *testing.T) {
 	history := []Attempt{
-		{ID: 3, English: "Skipped"},
-		{ID: 2, English: "We eat.", Focus: "present", Verdict: Correct, Used: true},
-		{ID: 1, English: "I eat.", Focus: "present", Verdict: Correct, Used: true, Answer: "Je mange.", Feedback: "Correct."},
+		{ID: "3", English: "Skipped"},
+		{ID: "2", English: "We eat.", Focus: "present", Verdict: Correct, Used: true},
+		{ID: "1", English: "I eat.", Focus: "present", Verdict: Correct, Used: true, Answer: "Je mange.", Feedback: "Correct."},
 	}
 	next, err := Generate("French", history, func(prompt string, input, output any) error {
 		if !strings.Contains(prompt, "into French") || !strings.Contains(prompt, "extra clause") || strings.Contains(prompt, history[2].Answer) {
@@ -30,7 +30,7 @@ func TestGenerationContext(t *testing.T) {
 }
 
 func TestRetryRepeatedExercise(t *testing.T) {
-	history := []Attempt{{ID: 1, English: "I eat.", Focus: "present", Verdict: Correct, Used: true}, {ID: 2, English: "We eat.", Focus: "present", Verdict: Correct, Used: true}}
+	history := []Attempt{{ID: "1", English: "I eat.", Focus: "present", Verdict: Correct, Used: true}, {ID: "2", English: "We eat.", Focus: "present", Verdict: Correct, Used: true}}
 	calls := 0
 	next, err := Generate("French", history, func(prompt string, input, output any) error {
 		calls++

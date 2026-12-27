@@ -7,14 +7,14 @@ const (
 )
 
 type Attempt struct {
-	ID                                                                                   int64
+	ID                                                                                   string
 	Date, Language, English, Focus, Reason, Answer, Verdict, Suggestion, Feedback, Topic string
 	Used                                                                                 bool
 }
 
 type Observation struct {
 	Focus                      string
-	Evidence                   []int64
+	Evidence                   []string
 	Mistakes, Successes, Since int
 }
 
