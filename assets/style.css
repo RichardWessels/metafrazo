@@ -163,6 +163,21 @@ main { width: min(780px, 92%); margin: 54px auto }
 }
 .bar, .actions { justify-content: space-between; gap: 12px }
 .actions:has([value="skip"]) { flex-direction: row-reverse }
+.actions [value="skip"] {
+  padding: 15px 22px;
+  background:
+    linear-gradient(165deg, #ffffff40, transparent 48%),
+    linear-gradient(145deg, #b6fff12e, #69e3d41a);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow:
+    inset 0 1px 2px #ffffffb3,
+    inset 0 -1px 2px #81f4dc66,
+    0 6px 22px #39ecd426;
+}
+.actions [value="skip"]:hover {
+  background-color: #69e3d42e;
+  color: var(--mint);
+}
 .bar { margin-bottom: 20px }
 .languages { border-radius: 19px; padding: 5px }
 .languages button { color: var(--muted) }
@@ -274,9 +289,9 @@ textarea:read-only { color: #c5cfe1 }
 }
 .primary:hover { background: #b6fff1 }
 .primary span { font-size: 21px; line-height: 1 }
-.shortcut-below {
-  display: block;
-  text-align: right;
+.shortcuts {
+  display: flex;
+  justify-content: space-between;
   margin-top: 8px;
 }
 footer { text-align: center; margin: 22px 0; font-size: 12px }
@@ -380,7 +395,8 @@ summary small { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 5px }
   .languages button { padding: 10px 8px; font-size: 12px; gap: 6px }
   .count { font-size: 12px }
   .primary { padding-inline: 12px }
-  .actions [value="skip"] { padding-inline: 8px }
+  .actions [value="skip"] { padding-inline: 12px }
+  .shortcuts small { font-size: 11px }
   textarea { font-size: 16px; padding-left: 36px }
   .editor::before { left: 14px; font-size: 16px }
   .delete-attempt { padding: 0 12px }

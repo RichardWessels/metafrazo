@@ -22,10 +22,21 @@ themeButton.addEventListener("click", () => {
   }
 })
 
+if (/Mac|iPhone|iPad/.test(navigator.platform)) {
+  for (const modifier of document.querySelectorAll(".shortcuts span")) {
+    modifier.textContent = "⌘"
+  }
+}
+
 document.addEventListener("keydown", event => {
-  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && event.target.matches("textarea:not([readonly])")) {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey &&
+      !event.isComposing && event.target.matches("textarea:not([readonly])")) {
+    const form = event.target.form
+    const action = event.shiftKey ? "skip" : "check"
+    const button = form.querySelector(`button[value="${action}"]`)
+    if (!button) return
     event.preventDefault()
-    event.target.form.requestSubmit(document.querySelector("[value=check]"))
+    if (!event.repeat) form.requestSubmit(button)
   }
 })
 
