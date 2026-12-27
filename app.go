@@ -21,15 +21,16 @@ type app struct {
 	db         *sql.DB
 	missingKey bool
 	mu         sync.Mutex
-	evaluate   func(practice.Attempt) (practice.Attempt, error)
+	complete   func(string, any, any) error
 }
 
 type page struct {
-	Language string
-	Current  practice.Attempt
-	History  []practice.Attempt
-	Count    int
-	Review   bool
+	Language        string
+	Current         practice.Attempt
+	History         []practice.Attempt
+	Count           int
+	Review          bool
+	GenerationError string
 }
 
 //go:embed schema.sql
@@ -43,7 +44,7 @@ func open(db *sql.DB, key, model string) (*app, error) {
 	if err := preserveAttemptIDs(db); err != nil {
 		return nil, err
 	}
-	a := &app{ServeMux: http.NewServeMux(), db: db, evaluate: openAIGrader(key, model), missingKey: key == ""}
+	a := &app{ServeMux: http.NewServeMux(), db: db, complete: openAI(key, model), missingKey: key == ""}
 	a.Handle("GET /assets/", http.FileServerFS(files))
 	a.HandleFunc("GET /{$}", serve(a.handlePractice))
 	a.HandleFunc("POST /practice", serve(a.handlePractice))
@@ -194,12 +195,17 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 	grading := action == "check" || action == "recheck"
 	skip := action == "skip" && p.Current.Answer == "" && p.Current.Verdict == ""
 	if len(list) == 0 || skip || (action == "next" && p.Current.Verdict != "") {
-		p.Current, err = a.createAttempt(lang, list, skip)
+		next, err := practice.Generate(lang, list, a.complete)
 		if err != nil {
-			return err
-		}
-		if !skip {
-			p.Count++
+			p.GenerationError = err.Error()
+		} else {
+			p.Current, err = a.createAttempt(next, list, skip)
+			if err != nil {
+				return err
+			}
+			if !skip {
+				p.Count++
+			}
 		}
 	} else if action == "retry" {
 		_, err := a.db.Exec(`UPDATE attempts SET answer='', verdict='', suggestion='', feedback='', topic='', used=0 WHERE id=?`, p.Current.ID)
@@ -222,18 +228,14 @@ func (a *app) handlePractice(w http.ResponseWriter, r *http.Request) error {
 		}
 		return views.ExecuteTemplate(w, "practice", p)
 	}
-	if r.Method == "POST" {
+	if r.Method == "POST" && p.GenerationError == "" {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return nil
 	}
 	return views.ExecuteTemplate(w, "page", p)
 }
 
-func (a *app) createAttempt(lang string, history []practice.Attempt, skip bool) (practice.Attempt, error) {
-	next, err := practice.Generate(lang, history)
-	if err != nil {
-		return next, err
-	}
+func (a *app) createAttempt(next practice.Attempt, history []practice.Attempt, skip bool) (practice.Attempt, error) {
 	tx, err := a.db.Begin()
 	if err != nil {
 		return next, err
@@ -245,7 +247,7 @@ func (a *app) createAttempt(lang string, history []practice.Attempt, skip bool) 
 		}
 	}
 	result, err := tx.Exec("INSERT INTO attempts(language,english,focus,reason) VALUES(?,?,?,?)",
-		lang, next.English, next.Focus, next.Reason)
+		next.Language, next.English, next.Focus, next.Reason)
 	if err != nil {
 		return next, err
 	}
@@ -266,7 +268,7 @@ func (a *app) gradeAttempt(attempt *practice.Attempt, action, answer string) err
 	if attempt.Answer == "" {
 		return nil
 	}
-	graded, err := a.evaluate(*attempt)
+	graded, err := gradeAnswer(*attempt, a.complete)
 	if err != nil {
 		// Render the saved answer so the learner can retry.
 		attempt.Feedback = err.Error()

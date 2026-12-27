@@ -94,5 +94,5 @@ document.addEventListener("submit", async event => {
   } finally {
     section.inert = false
   }
-  document.querySelector("textarea:not([readonly]), .primary").focus()
+  document.querySelector("textarea:not([readonly]), .primary")?.focus()
 })

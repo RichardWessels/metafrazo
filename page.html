@@ -45,14 +45,15 @@
 </form><div class="count">Sentence <strong>{{.Count}}</strong></div></div>
 <article>
 <div class="content"><div class="label">Translate into {{.Language}}</div>
-<h1>{{.Current.English}}</h1>
+{{if .GenerationError}}<p role="alert">{{if or (eq .GenerationError "Set") (eq .GenerationError "Check")}}{{.GenerationError}} <code>OPENAI_API_KEY</code> in <code>.env</code>, restart the app and retry.{{else}}{{.GenerationError}}{{end}}</p>{{end}}
+{{if .Current.ID}}<h1>{{.Current.English}}</h1>
 <form action="/practice" method="post" id="translation">
 <input type="hidden" name="language" value="{{.Language}}"><input type="hidden" name="id" value="{{.Current.ID}}">
 <div class="editor">
 <textarea name="answer" aria-label="Your translation" placeholder="Type your translation here…" required maxlength="8000" {{if .Current.Answer}}readonly{{end}}>{{.Current.Answer}}</textarea>
 </div>
 <div id="feedback" aria-live="polite">{{template "feedback" .}}</div>
-</form></div></article>
+</form>{{else}}<a class="primary" href="/">Retry</a>{{end}}</div></article>
 </section>{{end}}
 {{define "feedback"}}
 {{if .Current.Verdict}}<div class="result"><b class="{{.Current.Verdict}}">{{.Current.Verdict}}</b>

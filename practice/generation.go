@@ -1,55 +1,80 @@
 package practice
 
-type Example struct {
-	English, Target, Hint string
-	Alternatives          []string
+import (
+	_ "embed"
+	"errors"
+	"strings"
+	"text/template"
+)
+
+//go:embed prompts/generation.txt
+var generationText string
+
+var generationPrompt = template.Must(template.New("generation").Parse(generationText))
+
+type Generation struct {
+	Language      string
+	Plan          Plan
+	Assessment    []Observation
+	Evidence      []Attempt
+	RecentPrompts []string
+	RetryReason   string `json:",omitempty"`
 }
 
-type Lesson struct {
-	Focus    string
-	Examples []Example
-}
-
-func Generate(language string, history []Attempt) (Attempt, error) {
-	lessons := bank[language]
-	skills := make([]string, len(lessons))
-	for i, l := range lessons {
-		skills[i] = l.Focus
+func Generate(language string, history []Attempt, complete func(string, any, any) error) (Attempt, error) {
+	assessment := Assess(history)
+	input := Generation{Language: language, Plan: Choose(assessment), Assessment: assessment}
+	included := map[int64]bool{}
+	for _, observation := range assessment {
+		for _, id := range observation.Evidence {
+			included[id] = true
+		}
 	}
-	plan := Choose(Assess(history), skills)
-	for _, l := range lessons {
-		if l.Focus != plan.Focus {
+	for _, attempt := range history {
+		if len(input.RecentPrompts) < 10 {
+			input.RecentPrompts = append(input.RecentPrompts, attempt.English)
+		}
+		if included[attempt.ID] {
+			input.Evidence = append(input.Evidence, attempt)
+		}
+	}
+
+	for attempt := 0; attempt < 2; attempt++ {
+		var prompt strings.Builder
+		if err := generationPrompt.Execute(&prompt, input); err != nil {
+			return Attempt{}, err
+		}
+		var result struct{ English, Focus string }
+		if err := complete(prompt.String(), input, &result); err != nil {
+			return Attempt{}, err
+		}
+		english := strings.TrimSpace(result.English)
+		focus := input.Plan.Focus
+		if focus == "" {
+			focus = strings.TrimSpace(result.Focus)
+		}
+		if normalizedPrompt(english) == "" || focus == "" {
+			input.RetryReason = "The previous response had a blank required field."
 			continue
 		}
-		// Each set has a baseline, a shorter review, a new context and an extended challenge.
-		order := []int{0, 2, 1, 3}
-		switch plan.Change {
-		case "simpler structure":
-			order = []int{1, 0, 2, 3}
-		case "extra clause":
-			order = []int{3, 2, 0, 1}
-		case "new context":
-			order = []int{2, 0, 1, 3}
+		if repeated(english, input.RecentPrompts) {
+			input.RetryReason = "The previous sentence repeated a recent prompt. Choose a different situation."
+			continue
 		}
-		// History is newest first. Keep the most recent position for each prompt.
-		last := make(map[string]int)
-		for i := len(history) - 1; i >= 0; i-- {
-			last[history[i].English] = i + 1
-		}
-		best := l.Examples[order[0]]
-		for _, n := range order[1:] {
-			if last[best.English] == 0 {
-				break
-			}
-			candidate := l.Examples[n]
-			if last[candidate.English] == 0 || last[candidate.English] > last[best.English] {
-				best = candidate
-			}
-		}
-		if best.English != l.Examples[order[0]].English {
-			plan.Reason = "Revisit " + plan.Focus + " in a different situation."
-		}
-		return Attempt{Language: language, English: best.English, Focus: l.Focus, Reason: plan.Reason}, nil
+		return Attempt{Language: language, English: english, Focus: focus, Reason: input.Plan.Reason}, nil
 	}
-	return Attempt{}, errMissing
+	return Attempt{}, errors.New("Could not generate a fresh exercise. " + input.RetryReason + " Please retry.")
+}
+
+func normalizedPrompt(sentence string) string {
+	return strings.TrimRight(strings.Join(strings.Fields(sentence), " "), ".!? ")
+}
+
+func repeated(sentence string, recent []string) bool {
+	for _, prompt := range recent {
+		if strings.EqualFold(normalizedPrompt(prompt), normalizedPrompt(sentence)) {
+			return true
+		}
+	}
+	return false
 }

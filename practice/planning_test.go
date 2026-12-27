@@ -8,10 +8,10 @@ func TestChoose(t *testing.T) {
 		change      string
 	}{
 		{Observation{Focus: "mit", Mistakes: 2, Since: 1}, "simpler structure"},
-		{Observation{Focus: "mit", Successes: 1}, "new context"},
+		{Observation{Focus: "mit", Successes: 1, Since: 3}, "new context"},
 		{Observation{Focus: "mit", Successes: 2}, "extra clause"},
 	} {
-		plan := Choose([]Observation{tc.observation}, []string{"mit"})
+		plan := Choose([]Observation{tc.observation})
 		if plan.Change != tc.change {
 			t.Errorf("got %v", plan)
 		}

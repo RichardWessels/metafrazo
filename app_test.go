@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"metafrazo/practice"
 	"net/http/httptest"
@@ -23,7 +24,32 @@ func testApp(t *testing.T, path string) *app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.evaluate = practice.Evaluate
+	a.complete = func(_ string, input, output any) error {
+		switch data := input.(type) {
+		case practice.Generation:
+			response := `{"English":"I take the train.","Focus":"present tense"}`
+			if data.Language == "German" {
+				response = `{"English":"I go to the market with my sister.","Focus":"dative"}`
+			} else if len(data.RecentPrompts) > 0 {
+				response = `{"English":"I do not drink tea.","Focus":"negation"}`
+			}
+			return json.Unmarshal([]byte(response), output)
+		case evaluation:
+			response := `{"Verdict":"Correct","Suggestion":"Je prends le train.","Feedback":"Well done.","Used":true}`
+			if data.Language == "German" {
+				switch data.Answer {
+				case "ich gehe mit meiner Schwester zum Markt.":
+					response = `{"Verdict":"Minor issue","Suggestion":"Ich gehe mit meiner Schwester zum Markt.","Feedback":"Check capitalization.","Used":true}`
+				case "Ich gehe mit meine Schwester zum Markt.":
+					response = `{"Verdict":"Incorrect","Suggestion":"Ich gehe mit meiner Schwester zum Markt.","Feedback":"Check the dative.","Used":false}`
+				default:
+					response = `{"Verdict":"Correct","Suggestion":"Ich gehe mit meiner Schwester zum Markt.","Feedback":"Well done.","Used":true}`
+				}
+			}
+			return json.Unmarshal([]byte(response), output)
+		}
+		return errors.New("unexpected request")
+	}
 	a.missingKey = false
 	return a
 }
@@ -63,7 +89,8 @@ func TestDeleteSelectedAttempts(t *testing.T) {
 
 func TestMissingAPIKey(t *testing.T) {
 	a := testApp(t, ":memory:")
-	a.evaluate = openAIGrader("", defaultModel)
+	request(t, a, "/", nil)
+	a.complete = openAI("", defaultModel)
 	a.missingKey = true
 	request(t, a, "/", nil)
 	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"check"}, "answer": {"Bonjour"}}
@@ -97,9 +124,12 @@ func request(t *testing.T, a *app, path string, form url.Values) *httptest.Respo
 
 func TestSkipExercise(t *testing.T) {
 	a := testApp(t, filepath.Join(t.TempDir(), "practice.db"))
-	a.evaluate = func(x practice.Attempt) (practice.Attempt, error) {
-		t.Fatal("skip triggered evaluation")
-		return x, nil
+	complete := a.complete
+	a.complete = func(prompt string, input, output any) error {
+		if _, ok := input.(practice.Generation); !ok {
+			t.Fatal("skip triggered evaluation")
+		}
+		return complete(prompt, input, output)
 	}
 	initial := request(t, a, "/", nil).Body.String()
 	if !strings.Contains(initial, `value="skip" formnovalidate`) {
@@ -123,13 +153,13 @@ func TestRetryAfterRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "practice.db")
 	a := testApp(t, path)
 	request(t, a, "/", nil)
-	answer := "  Je prends habituellement le train pour aller au travail.\r\n"
-	a.evaluate = func(x practice.Attempt) (practice.Attempt, error) {
+	answer := "  Je prends le train.\r\n"
+	a.complete = func(_ string, input, output any) error {
 		saved, err := a.attempts("French")
 		if err != nil || saved[0].Answer != answer || saved[0].Verdict != "" {
 			t.Fatal("answer not committed")
 		}
-		return x, errors.New("offline")
+		return errors.New("offline")
 	}
 	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"check"}, "answer": {answer}}
 	if !strings.Contains(request(t, a, "/practice", form).Body.String(), "Retry") {
@@ -211,5 +241,42 @@ func TestGermanFeedbackAndHistory(t *testing.T) {
 	updated, err := a.attempts("German")
 	if err != nil || len(updated) != 1 || updated[0].ID != attempts[0].ID || updated[0].Answer != form.Get("answer") {
 		t.Fatal(updated, err)
+	}
+}
+
+func TestGenerationFailureKeepsCurrentExercise(t *testing.T) {
+	a := testApp(t, ":memory:")
+	complete := a.complete
+	a.complete = openAI("", defaultModel)
+	if html := request(t, a, "/", nil).Body.String(); !strings.Contains(html, "OPENAI_API_KEY") || strings.Contains(html, "textarea") {
+		t.Fatal(html)
+	}
+	a.complete = complete
+	request(t, a, "/", nil)
+	a.complete = func(_ string, input, output any) error {
+		return json.Unmarshal([]byte(`{"English":"I take the train!","Focus":"present tense"}`), output)
+	}
+	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"skip"}}
+	html := request(t, a, "/practice", form).Body.String()
+	attempts, err := a.attempts("French")
+	if err != nil || len(attempts) != 1 || attempts[0].ID != 1 || !strings.Contains(html, "repeated a recent prompt") {
+		t.Fatal(attempts, err, html)
+	}
+}
+
+func TestEvaluationPrompt(t *testing.T) {
+	attempt := practice.Attempt{Language: "German", Answer: "My answer"}
+	_, err := gradeAnswer(attempt, func(prompt string, input, output any) error {
+		if !strings.Contains(prompt, "into German") || strings.Contains(prompt, attempt.Answer) {
+			t.Fatal(prompt)
+		}
+		data, err := json.Marshal(input)
+		if err != nil || string(data) != `{"language":"German","english":"","focus":"","answer":"My answer"}` {
+			t.Fatal(string(data), err)
+		}
+		return json.Unmarshal([]byte(`{"verdict":"Incorrect","suggestion":"Hallo","feedback":"Use German.","used":false}`), output)
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
