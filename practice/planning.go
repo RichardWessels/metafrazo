@@ -17,18 +17,18 @@ func Choose(assessment []Observation, skills []string) Plan {
 			return Plan{skill, "new pattern", "everyday vocabulary", "Practise " + skill + " in an everyday situation."}
 		}
 	}
-	for i := len(assessment) - 1; i >= 0; i-- {
-		o := assessment[i]
-		if o.Successes >= 2 && o.Mistakes == 0 {
-			return Plan{o.Focus, "extra clause", "familiar grammar", "You’ve used this pattern correctly twice. Try it with an extra clause."}
-		}
-		if o.Successes == 0 && o.Mistakes == 0 {
-			return Plan{o.Focus, "new context", "familiar grammar", "Try " + o.Focus + " in a different situation."}
-		}
-		if o.Successes == 0 {
-			return Plan{o.Focus, "simpler structure", "everyday vocabulary", "Try this pattern again in a shorter sentence."}
-		}
-		return Plan{o.Focus, "new context", "familiar grammar", "Use a pattern you got right in a different situation."}
+	if len(assessment) == 0 {
+		return Plan{}
 	}
-	return Plan{}
+	o := assessment[len(assessment)-1]
+	if o.Successes >= 2 && o.Mistakes == 0 {
+		return Plan{o.Focus, "extra clause", "familiar grammar", "You’ve used this pattern correctly twice. Try it with an extra clause."}
+	}
+	if o.Successes == 0 && o.Mistakes == 0 {
+		return Plan{o.Focus, "new context", "familiar grammar", "Try " + o.Focus + " in a different situation."}
+	}
+	if o.Successes == 0 {
+		return Plan{o.Focus, "simpler structure", "everyday vocabulary", "Try this pattern again in a shorter sentence."}
+	}
+	return Plan{o.Focus, "new context", "familiar grammar", "Use a pattern you got right in a different situation."}
 }

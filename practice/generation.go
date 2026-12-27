@@ -31,16 +31,18 @@ func Generate(language string, history []Attempt) (Attempt, error) {
 		case "new context":
 			order = []int{2, 0, 1, 3}
 		}
-		last := map[string]int{}
-		for i, a := range history {
-			if last[a.English] == 0 {
-				last[a.English] = i + 1
-			}
+		// History is newest first. Keep the most recent position for each prompt.
+		last := make(map[string]int)
+		for i := len(history) - 1; i >= 0; i-- {
+			last[history[i].English] = i + 1
 		}
 		best := l.Examples[order[0]]
-		for _, n := range order {
+		for _, n := range order[1:] {
+			if last[best.English] == 0 {
+				break
+			}
 			candidate := l.Examples[n]
-			if last[best.English] > 0 && (last[candidate.English] == 0 || last[candidate.English] > last[best.English]) {
+			if last[candidate.English] == 0 || last[candidate.English] > last[best.English] {
 				best = candidate
 			}
 		}

@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-func (a *app) csv(w http.ResponseWriter) error {
+func (a *app) csv(w http.ResponseWriter, _ *http.Request) error {
 	list, err := a.attempts("")
 	if err != nil {
 		return err
