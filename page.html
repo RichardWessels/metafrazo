@@ -18,7 +18,7 @@
 <main>{{if .Review}}
 <div class="bar"><h1>History</h1><a class="outline" href="/csv">Download CSV ↓</a></div>
 {{range .History}}<div class="entry">
-<details><summary><small>{{.Language}} · {{.Date}} UTC</small><strong>{{.English}}</strong> <b>{{if .Verdict}}{{.Verdict}}{{else}}In progress{{end}}</b></summary>
+<details><summary><small>{{.Language}} · {{.Date}} UTC</small><strong>{{.English}}</strong> <b class="{{.Verdict}}">{{if .Verdict}}{{.Verdict}}{{else}}In progress{{end}}</b></summary>
 <p class="answer">{{.Answer}}</p>
 {{if .Verdict}}<strong>{{.Suggestion}}</strong><p>{{.Feedback}}</p>{{end}}
 </details>

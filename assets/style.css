@@ -6,6 +6,7 @@
   --muted: #b4bfd3;
   --mint: #81f4dc;
   --red: #ffadba;
+  --amber: #ffda83;
   --border: #dceaff38;
   --glass: #151e3666;
   --panel: #10192e99;
@@ -21,6 +22,7 @@
   --muted: #4c5b74;
   --mint: #00685d;
   --red: #a62c46;
+  --amber: #855100;
   --border: #ffffffdb;
   --glass: #ffffff59;
   --panel: #ffffff73;
@@ -222,9 +224,10 @@ footer { text-align: center; margin: 22px 0; font-size: 12px }
 }
 .result .label { margin: 14px 0 6px; color: var(--muted) }
 .result p { margin-bottom: 0 }
-.Correct, .Revise, .entry b { font: 600 14px var(--mono) }
+.Correct, .Minor, .Incorrect, .entry b { font: 600 14px var(--mono) }
 .Correct { color: var(--mint) }
-.Revise { color: var(--red) }
+.Minor { color: var(--amber) }
+.Incorrect { color: var(--red) }
 
 .entry {
   display: grid;

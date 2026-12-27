@@ -1,5 +1,11 @@
 package practice
 
+const (
+	Correct    = "Correct"
+	MinorIssue = "Minor issue"
+	Incorrect  = "Incorrect"
+)
+
 type Attempt struct {
 	ID                                                                                   int64
 	Date, Language, English, Focus, Reason, Answer, Verdict, Suggestion, Feedback, Topic string
@@ -25,7 +31,7 @@ func Assess(history []Attempt) []Observation {
 		index++
 		pos, exists := seen[a.Focus]
 		if index > 10 {
-			if older == 3 || exists || a.Verdict != "Revise" {
+			if older == 3 || exists || a.Verdict != Incorrect {
 				continue
 			}
 			older++
@@ -37,7 +43,7 @@ func Assess(history []Attempt) []Observation {
 		}
 		o := &results[pos]
 		o.Evidence = append(o.Evidence, a.ID)
-		if a.Verdict == "Revise" {
+		if a.Verdict == Incorrect {
 			o.Mistakes++
 		} else if a.Used {
 			o.Successes++

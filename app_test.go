@@ -102,6 +102,20 @@ func TestRetryAfterRestart(t *testing.T) {
 	}
 }
 
+func TestMinorIssue(t *testing.T) {
+	a := testApp(t, ":memory:")
+	request(t, a, "/practice", url.Values{"language": {"German"}})
+	form := url.Values{"language": {"German"}, "id": {"1"}, "action": {"check"}, "answer": {"ich gehe mit meiner Schwester zum Markt."}}
+	feedback := request(t, a, "/practice", form).Body.String()
+	if !strings.Contains(feedback, "Minor issue") || !strings.Contains(feedback, "capitalization") {
+		t.Fatal(feedback)
+	}
+	history := request(t, a, "/history", nil).Body.String()
+	if !strings.Contains(history, "Minor issue") {
+		t.Fatal(history)
+	}
+}
+
 func TestGermanFeedbackAndHistory(t *testing.T) {
 	a := testApp(t, ":memory:")
 	page := request(t, a, "/practice", url.Values{"language": {"German"}}).Body.String()
@@ -110,7 +124,7 @@ func TestGermanFeedbackAndHistory(t *testing.T) {
 	}
 	form := url.Values{"language": {"German"}, "id": {"1"}, "action": {"check"}, "answer": {"Ich gehe mit meine Schwester zum Markt."}}
 	feedback := request(t, a, "/practice", form).Body.String()
-	if !strings.Contains(feedback, "Revise") || !strings.Contains(feedback, "mit meiner Schwester") {
+	if !strings.Contains(feedback, "Incorrect") || !strings.Contains(feedback, "mit meiner Schwester") {
 		t.Fatal(feedback)
 	}
 	history := request(t, a, "/history", nil).Body.String()
@@ -129,7 +143,7 @@ func TestGermanFeedbackAndHistory(t *testing.T) {
 
 	form.Set("action", "retry")
 	editor := request(t, a, "/practice", form).Body.String()
-	if strings.Contains(editor, "readonly") || strings.Contains(editor, "Revise") || !strings.Contains(editor, "Check translation") {
+	if strings.Contains(editor, "readonly") || strings.Contains(editor, "Incorrect") || !strings.Contains(editor, "Check translation") {
 		t.Fatal(editor)
 	}
 	form.Set("action", "check")
