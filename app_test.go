@@ -87,7 +87,8 @@ func TestDeleteSelectedAttempts(t *testing.T) {
 	}{
 		{"", 400, 3},
 		{"id=" + first + "&id=bad", 400, 3},
-		{"id=" + first + "&id=" + third, 303, 1},
+		{"id=" + first + "&id=" + uuid.NewString(), 400, 3},
+		{"id=" + first + "&id=" + first + "&id=" + third, 303, 1},
 	} {
 		req := httptest.NewRequest("POST", "/history/delete", strings.NewReader(test.body))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

@@ -65,13 +65,6 @@ func (a *app) deleteAttempts(w http.ResponseWriter, r *http.Request) error {
 		http.Error(w, "Select at least one attempt", http.StatusBadRequest)
 		return nil
 	}
-	for _, value := range ids {
-		id, err := uuid.Parse(value)
-		if err != nil || id.Version() != 4 || id.String() != value {
-			http.Error(w, "Invalid attempt ID", http.StatusBadRequest)
-			return nil
-		}
-	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	tx, err := a.db.BeginTx(r.Context(), nil)
@@ -79,8 +72,19 @@ func (a *app) deleteAttempts(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	defer tx.Rollback()
+	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
-		if _, err := tx.Exec("DELETE FROM attempts WHERE id=?", id); err != nil {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		var deletedID string
+		err := tx.QueryRowContext(r.Context(), "DELETE FROM attempts WHERE id=? RETURNING id", id).Scan(&deletedID)
+		if err == sql.ErrNoRows {
+			http.Error(w, "Selected attempt not found", http.StatusBadRequest)
+			return nil
+		}
+		if err != nil {
 			return err
 		}
 	}
