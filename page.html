@@ -1,0 +1,39 @@
+{{define "page"}}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>μεταφράζω · Translation practice</title><link rel="stylesheet" href="/assets/style.css"><script defer src="/assets/app.js"></script></head>
+<body><header><nav><a class="brand" href="/"><span lang="el">μεταφράζω</span></a>
+<a href="/history" class="history"{{if .Review}} aria-current="page"{{end}}>
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
+</svg>History</a></nav></header>
+<main>{{if .Review}}
+<div class="bar"><h1>History</h1><a class="outline" href="/csv">Download CSV ↓</a></div>
+{{range .History}}<details class="entry"><summary><small>{{.Language}} · {{.Date}} UTC</small><strong>{{.English}}</strong> <b>{{if .Verdict}}{{.Verdict}}{{else}}In progress{{end}}</b></summary>
+<p class="answer">{{.Answer}}</p>
+{{if .Verdict}}<strong>{{.Suggestion}}</strong><p>{{.Feedback}}</p>{{end}}</details>
+{{else}}<p>Your attempts will appear here.</p>{{end}}
+<a href="/">← Back to practice</a>
+{{else}}{{template "practice" .}}{{end}}</main></body></html>{{end}}
+
+{{define "practice"}}<section id="practice">
+<div class="bar"><form class="languages" action="/practice" method="post">
+<button name="language" value="French" aria-pressed="{{eq .Language "French"}}"><i class="fr"></i>Français</button>
+<button name="language" value="German" aria-pressed="{{eq .Language "German"}}"><i class="de"></i>Deutsch</button>
+</form><div class="count">Sentence <strong>{{.Count}}</strong></div></div>
+<article>
+<div class="content"><div class="label">Translate into {{.Language}}</div>
+<h1>{{.Current.English}}</h1>
+<form action="/practice" method="post" id="translation">
+<input type="hidden" name="language" value="{{.Language}}"><input type="hidden" name="id" value="{{.Current.ID}}">
+<textarea name="answer" aria-label="Your translation" placeholder="Type your translation here…" required maxlength="8000" {{if .Current.Answer}}readonly{{end}}>{{.Current.Answer}}</textarea>
+<div id="feedback" aria-live="polite">{{template "feedback" .}}</div>
+</form></div></article>
+<footer>Practice mode · Mock evaluation</footer></section>{{end}}
+{{define "feedback"}}
+{{if .Current.Verdict}}<div class="result"><b class="{{.Current.Verdict}}">{{.Current.Verdict}}</b>
+<div class="label">Suggested translation</div><strong>{{.Current.Suggestion}}</strong><p>{{.Current.Feedback}}</p>
+{{if .Current.Topic}}<small>Mock evaluation recognizes a limited set of translations.</small>{{end}}</div>
+<button class="primary" name="action" value="next">Next <span>→</span></button>
+{{else if .Current.Answer}}<p>Your answer is saved. Evaluation is incomplete.</p><button class="primary" name="action" value="retry">Retry</button>
+{{else}}<div class="actions"><small><kbd>Ctrl</kbd> + <kbd>Enter</kbd></small><button class="primary" name="action" value="check">Check translation <span>→</span></button></div>{{end}}
+{{end}}
