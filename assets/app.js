@@ -6,9 +6,14 @@ document.addEventListener("keydown", event => {
 })
 
 document.addEventListener("submit", async event => {
+  if (event.target.matches(".delete-attempt")) {
+    if (!confirm("Permanently delete this attempt from history?")) event.preventDefault()
+    return
+  }
+  if (!event.target.closest("#practice")) return
   event.preventDefault()
   const button = event.submitter
-  const data = new FormData(event.target, button)
+  const data = new URLSearchParams(new FormData(event.target, button))
   const feedback = ["check", "retry"].includes(button.value)
   const section = document.querySelector("#practice")
   if (section.inert) return

@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 
 	"metafrazo/practice"
@@ -38,13 +39,61 @@ func open(db *sql.DB) (*app, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
 	}
+	if err := preserveAttemptIDs(db); err != nil {
+		return nil, err
+	}
 	a := &app{ServeMux: http.NewServeMux(), db: db, evaluate: practice.Evaluate}
 	a.Handle("GET /assets/", http.FileServerFS(files))
 	a.HandleFunc("GET /{$}", serve(a.handlePractice))
 	a.HandleFunc("POST /practice", serve(a.handlePractice))
 	a.HandleFunc("GET /history", serve(a.history))
+	a.HandleFunc("POST /history/{id}/delete", serve(a.deleteAttempt))
 	a.HandleFunc("GET /csv", serve(a.csv))
 	return a, nil
+}
+
+// Upgrade existing databases so stale forms cannot target a reused attempt ID.
+func preserveAttemptIDs(db *sql.DB) error {
+	var definition string
+	if err := db.QueryRow("SELECT sql FROM sqlite_schema WHERE name='attempts'").Scan(&definition); err != nil {
+		return err
+	}
+	if strings.Contains(definition, "AUTOINCREMENT") {
+		return nil
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("ALTER TABLE attempts RENAME TO old_attempts"); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(schema); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("INSERT INTO attempts SELECT * FROM old_attempts"); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("DROP TABLE old_attempts"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (a *app) deleteAttempt(w http.ResponseWriter, r *http.Request) error {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		http.Error(w, "Invalid attempt ID", http.StatusBadRequest)
+		return nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if _, err := a.db.Exec("DELETE FROM attempts WHERE id=?", id); err != nil {
+		return err
+	}
+	http.Redirect(w, r, "/history", http.StatusSeeOther)
+	return nil
 }
 
 func (a *app) attempts(language string) ([]practice.Attempt, error) {

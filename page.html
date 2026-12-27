@@ -8,9 +8,14 @@
 </svg>History</a></nav></header>
 <main>{{if .Review}}
 <div class="bar"><h1>History</h1><a class="outline" href="/csv">Download CSV ↓</a></div>
-{{range .History}}<details class="entry"><summary><small>{{.Language}} · {{.Date}} UTC</small><strong>{{.English}}</strong> <b>{{if .Verdict}}{{.Verdict}}{{else}}In progress{{end}}</b></summary>
+{{range .History}}<div class="entry">
+<details><summary><small>{{.Language}} · {{.Date}} UTC</small><strong>{{.English}}</strong> <b>{{if .Verdict}}{{.Verdict}}{{else}}In progress{{end}}</b></summary>
 <p class="answer">{{.Answer}}</p>
-{{if .Verdict}}<strong>{{.Suggestion}}</strong><p>{{.Feedback}}</p>{{end}}</details>
+{{if .Verdict}}<strong>{{.Suggestion}}</strong><p>{{.Feedback}}</p>{{end}}
+</details>
+<form method="post" action="/history/{{.ID}}/delete" class="delete-attempt">
+<button type="submit">Delete</button>
+</form></div>
 {{else}}<p>Your attempts will appear here.</p>{{end}}
 <a href="/">← Back to practice</a>
 {{else}}{{template "practice" .}}{{end}}</main></body></html>{{end}}

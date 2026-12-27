@@ -45,10 +45,12 @@ footer{text-align:center;margin:20px;font-size:13px}
 .result{background:#f3f5ef;border-radius:10px;padding:20px;margin-bottom:18px;overflow-wrap:anywhere}
 .result .label{margin:14px 0 6px;color:var(--muted)}
 .Correct{color:#226d48}.Revise{color:var(--red)}
-.entry{padding:20px;margin-bottom:14px;overflow-wrap:anywhere}
+.entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;padding:20px;margin-bottom:14px;overflow-wrap:anywhere}
 .entry summary{width:100%}
 .entry strong,.entry small{display:block;margin:6px 0}
 .answer{white-space:pre-wrap}
+.delete-attempt button{color:var(--red);border:1px solid var(--border)}
+.delete-attempt button:hover{background:#fff0e9}
 @media(max-width:600px){
 nav{height:66px;gap:14px}.brand{font-size:22px}nav a{font-size:13px}.history{padding:0 12px;gap:6px}.actions small{display:none}
 main{margin:24px auto}.content{padding:24px 20px}h1{font-size:29px}
