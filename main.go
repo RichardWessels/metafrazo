@@ -37,6 +37,6 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	log.Println("http://localhost:8080")
+	log.Println("http://metafrazo.localhost:8080")
 	return http.ListenAndServe("127.0.0.1:8080", app)
 }

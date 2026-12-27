@@ -62,6 +62,19 @@ if (deletion) {
   filterHistory()
 }
 
+const practiceStatus = document.querySelector("#practice-status")
+const generating = "Generating sentence…"
+
+document.addEventListener("click", event => {
+  if (event.target.closest("#retry-generation") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    practiceStatus.textContent = generating
+  }
+})
+
+window.addEventListener("pageshow", event => {
+  if (event.persisted && practiceStatus) practiceStatus.textContent = ""
+})
+
 document.addEventListener("submit", async event => {
   if (event.target.matches(".delete-attempt")) {
     const count = event.target.querySelectorAll("input:checked").length
@@ -77,6 +90,13 @@ document.addEventListener("submit", async event => {
   const section = document.querySelector("#practice")
   if (section.inert) return
   section.inert = true
+  if (feedback) {
+    practiceStatus.textContent = "Checking translation…"
+  } else if (button.name === "language") {
+    practiceStatus.textContent = "Switching language…"
+  } else if (button.value !== "retry") {
+    practiceStatus.textContent = generating
+  }
   try {
     const response = await fetch("/practice", {
       method: "POST", body: data, headers: {"X-Partial": "true"}
@@ -92,6 +112,7 @@ document.addEventListener("submit", async event => {
   } catch {
     alert("Could not update practice. Reload to check your saved attempt.")
   } finally {
+    practiceStatus.textContent = ""
     section.inert = false
   }
   document.querySelector("textarea:not([readonly]), .primary")?.focus()

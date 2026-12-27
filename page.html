@@ -36,7 +36,8 @@
 </div>{{end}}</form>
 {{else}}<p>Your attempts will appear here.</p>{{end}}
 <a href="/">← Back to practice</a>
-{{else}}{{template "practice" .}}{{end}}</main></body></html>{{end}}
+{{else}}<div id="practice-status" role="status"></div>
+{{template "practice" .}}{{end}}</main></body></html>{{end}}
 
 {{define "practice"}}<section id="practice">
 <div class="bar"><form class="languages" action="/practice" method="post">
@@ -53,7 +54,7 @@
 <textarea name="answer" aria-label="Your translation" placeholder="Type your translation here…" required maxlength="8000" {{if .Current.Answer}}readonly{{end}}>{{.Current.Answer}}</textarea>
 </div>
 <div id="feedback" aria-live="polite">{{template "feedback" .}}</div>
-</form>{{else}}<a class="primary" href="/">Retry</a>{{end}}</div></article>
+</form>{{else}}<a class="primary" href="/" id="retry-generation">Retry</a>{{end}}</div></article>
 </section>{{end}}
 {{define "feedback"}}
 {{if .Current.Verdict}}<div class="result"><b class="{{.Current.Verdict}}">{{.Current.Verdict}}</b>
