@@ -11,10 +11,11 @@ import (
 	"metafrazo/practice"
 )
 
+const defaultModel = "gpt-6.1-terra"
 const missingKeyMessage = "Set"
 const invalidKeyMessage = "Check"
 
-func openAIGrader(key string) func(practice.Attempt) (practice.Attempt, error) {
+func openAIGrader(key, model string) func(practice.Attempt) (practice.Attempt, error) {
 	client := &http.Client{Timeout: 25 * time.Second}
 	return func(a practice.Attempt) (practice.Attempt, error) {
 		if key == "" {
@@ -27,7 +28,7 @@ func openAIGrader(key string) func(practice.Attempt) (practice.Attempt, error) {
 			return a, err
 		}
 		body, err := json.Marshal(map[string]any{
-			"model":           "gpt-4.1-mini",
+			"model":           model,
 			"response_format": map[string]string{"type": "json_object"},
 			"messages": []map[string]string{
 				{"role": "system", "content": `Evaluate the learner's translation from English into the specified language.

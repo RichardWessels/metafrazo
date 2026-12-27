@@ -27,7 +27,11 @@ func run() error {
 		return err
 	}
 	defer db.Close()
-	app, err := open(db, strings.TrimSpace(os.Getenv("OPENAI_API_KEY")))
+	model := strings.TrimSpace(os.Getenv("OPENAI_MODEL"))
+	if model == "" {
+		model = defaultModel
+	}
+	app, err := open(db, strings.TrimSpace(os.Getenv("OPENAI_API_KEY")), model)
 	if err != nil {
 		return err
 	}

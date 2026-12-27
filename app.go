@@ -35,7 +35,7 @@ type page struct {
 //go:embed schema.sql
 var schema string
 
-func open(db *sql.DB, key string) (*app, error) {
+func open(db *sql.DB, key, model string) (*app, error) {
 	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
@@ -43,7 +43,7 @@ func open(db *sql.DB, key string) (*app, error) {
 	if err := preserveAttemptIDs(db); err != nil {
 		return nil, err
 	}
-	a := &app{ServeMux: http.NewServeMux(), db: db, evaluate: openAIGrader(key), missingKey: key == ""}
+	a := &app{ServeMux: http.NewServeMux(), db: db, evaluate: openAIGrader(key, model), missingKey: key == ""}
 	a.Handle("GET /assets/", http.FileServerFS(files))
 	a.HandleFunc("GET /{$}", serve(a.handlePractice))
 	a.HandleFunc("POST /practice", serve(a.handlePractice))

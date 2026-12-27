@@ -19,7 +19,7 @@ func testApp(t *testing.T, path string) *app {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	a, err := open(db, "")
+	a, err := open(db, "", defaultModel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func testApp(t *testing.T, path string) *app {
 
 func TestMissingAPIKey(t *testing.T) {
 	a := testApp(t, ":memory:")
-	a.evaluate = openAIGrader("")
+	a.evaluate = openAIGrader("", defaultModel)
 	a.missingKey = true
 	request(t, a, "/", nil)
 	form := url.Values{"language": {"French"}, "id": {"1"}, "action": {"check"}, "answer": {"Bonjour"}}
