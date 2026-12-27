@@ -48,7 +48,8 @@ func open(db *sql.DB, key, model string) (*app, error) {
 	a.HandleFunc("GET /{$}", serve(a.handlePractice))
 	a.HandleFunc("POST /practice", serve(a.handlePractice))
 	a.HandleFunc("GET /history", serve(a.history))
-	a.HandleFunc("POST /history/{id}/delete", serve(a.deleteAttempt))
+	a.HandleFunc("POST /history/delete", serve(a.deleteAttempts))
+	a.HandleFunc("POST /history/{id}/delete", serve(a.deleteAttempts))
 	a.HandleFunc("GET /csv", serve(a.csv))
 	return a, nil
 }
@@ -82,15 +83,39 @@ func preserveAttemptIDs(db *sql.DB) error {
 	return tx.Commit()
 }
 
-func (a *app) deleteAttempt(w http.ResponseWriter, r *http.Request) error {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id < 1 {
-		http.Error(w, "Invalid attempt ID", http.StatusBadRequest)
+func (a *app) deleteAttempts(w http.ResponseWriter, r *http.Request) error {
+	ids := []string{r.PathValue("id")}
+	if ids[0] == "" {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "Invalid selection", http.StatusBadRequest)
+			return nil
+		}
+		ids = r.PostForm["id"]
+	}
+	if len(ids) == 0 {
+		http.Error(w, "Select at least one attempt", http.StatusBadRequest)
 		return nil
+	}
+	for _, value := range ids {
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || id < 1 {
+			http.Error(w, "Invalid attempt ID", http.StatusBadRequest)
+			return nil
+		}
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if _, err := a.db.Exec("DELETE FROM attempts WHERE id=?", id); err != nil {
+	tx, err := a.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, id := range ids {
+		if _, err := tx.Exec("DELETE FROM attempts WHERE id=?", id); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	http.Redirect(w, r, "/history", http.StatusSeeOther)

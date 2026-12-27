@@ -28,6 +28,39 @@ func testApp(t *testing.T, path string) *app {
 	return a
 }
 
+func TestDeleteSelectedAttempts(t *testing.T) {
+	a := testApp(t, ":memory:")
+	if _, err := a.db.Exec(`INSERT INTO attempts (language, english, focus, reason)
+		VALUES ('French', 'First', '', ''), ('French', 'Second', '', ''), ('French', 'Third', '', '')`); err != nil {
+		t.Fatal(err)
+	}
+	history := request(t, a, "/history", nil).Body.String()
+	if strings.Count(history, `type="checkbox" name="id"`) != 3 {
+		t.Fatal(history)
+	}
+	for _, test := range []struct {
+		body      string
+		status    int
+		remaining int
+	}{
+		{"", 400, 3},
+		{"id=1&id=bad", 400, 3},
+		{"id=1&id=3", 303, 1},
+	} {
+		req := httptest.NewRequest("POST", "/history/delete", strings.NewReader(test.body))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, req)
+		if w.Code != test.status {
+			t.Fatalf("%q returned %d", test.body, w.Code)
+		}
+		attempts, err := a.attempts("")
+		if err != nil || len(attempts) != test.remaining || (test.remaining == 1 && attempts[0].ID != 2) {
+			t.Fatalf("%q left %v, %v", test.body, attempts, err)
+		}
+	}
+}
+
 func TestMissingAPIKey(t *testing.T) {
 	a := testApp(t, ":memory:")
 	a.evaluate = openAIGrader("", defaultModel)

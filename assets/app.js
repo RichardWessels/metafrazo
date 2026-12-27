@@ -29,9 +29,44 @@ document.addEventListener("keydown", event => {
   }
 })
 
+const deletion = document.querySelector(".delete-attempt")
+if (deletion) {
+  const button = deletion.querySelector("button")
+  const filters = deletion.querySelector(".filters")
+  const [language, verdict] = filters.querySelectorAll("select")
+  const entries = deletion.querySelectorAll(".entry")
+  const empty = deletion.querySelector("[role=status]")
+
+  function updateSelection() {
+    const count = deletion.querySelectorAll("input:checked").length
+    button.hidden = count === 0
+    button.textContent = `Delete selected (${count})`
+  }
+
+  function filterHistory() {
+    for (const entry of entries) {
+      entry.hidden = Boolean(
+        (language.value && entry.dataset.language !== language.value) ||
+        (verdict.value && entry.dataset.verdict !== verdict.value)
+      )
+      if (entry.hidden) entry.querySelector("input").checked = false
+    }
+    empty.hidden = Boolean(deletion.querySelector(".entry:not([hidden])"))
+    updateSelection()
+  }
+
+  filters.hidden = false
+  filters.addEventListener("change", filterHistory)
+  deletion.addEventListener("change", updateSelection)
+  window.addEventListener("pageshow", filterHistory)
+  filterHistory()
+}
+
 document.addEventListener("submit", async event => {
   if (event.target.matches(".delete-attempt")) {
-    if (!confirm("Permanently delete this attempt from history?")) event.preventDefault()
+    const count = event.target.querySelectorAll("input:checked").length
+    const attempts = count === 1 ? "this attempt" : `${count} attempts`
+    if (!count || !confirm(`Permanently delete ${attempts} from history?`)) event.preventDefault()
     return
   }
   if (!event.target.closest("#practice")) return

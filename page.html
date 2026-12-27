@@ -17,14 +17,23 @@
 </svg>History</a></nav></header>
 <main>{{if .Review}}
 <div class="bar"><h1>History</h1><a class="outline" href="/csv">Download CSV ↓</a></div>
-{{range .History}}<div class="entry">
-<details><summary><small>{{.Language}} · {{.Date}} UTC</small><strong>{{.English}}</strong> <b class="{{.Verdict}}">{{if .Verdict}}{{.Verdict}}{{else}}In progress{{end}}</b></summary>
-<p class="answer">{{.Answer}}</p>
-{{if .Verdict}}<strong>{{.Suggestion}}</strong><p>{{.Feedback}}</p>{{end}}
+{{if .History}}<form method="post" action="/history/delete" class="delete-attempt">
+<div class="filters" hidden>
+<select aria-label="Filter by language"><option value="">All languages</option><option>French</option><option>German</option></select>
+<select aria-label="Filter by verdict"><option value="">All verdicts</option><option>Correct</option><option>Minor issue</option><option>Incorrect</option><option>In progress</option></select>
+</div>
+<button type="submit" hidden>Delete selected</button>
+<p role="status" hidden>No attempts match these filters.</p>
+{{range .History}}<div class="entry" data-language="{{.Language}}" data-verdict="{{or .Verdict "In progress"}}">
+<input type="checkbox" name="id" value="{{.ID}}" aria-label="Select {{.English}}, {{.Language}}, {{.Date}} UTC">
+<details><summary><strong>{{.English}}</strong>
+<small>{{.Language}} · {{.Date}} UTC <b class="{{.Verdict}}">{{or .Verdict "In progress"}}</b></small></summary>
+<div class="review">
+{{if .Answer}}<small>Your translation</small><p class="answer">{{.Answer}}</p>{{else}}<p>Awaiting translation</p>{{end}}
+{{if .Verdict}}<small>Suggested translation</small><strong>{{.Suggestion}}</strong><p>{{.Feedback}}</p>{{end}}
+</div>
 </details>
-<form method="post" action="/history/{{.ID}}/delete" class="delete-attempt">
-<button type="submit">Delete</button>
-</form></div>
+</div>{{end}}</form>
 {{else}}<p>Your attempts will appear here.</p>{{end}}
 <a href="/">← Back to practice</a>
 {{else}}{{template "practice" .}}{{end}}</main></body></html>{{end}}
