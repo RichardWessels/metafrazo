@@ -1,11 +1,11 @@
-# Metafrazo
+# <img src="assets/metafrazo.svg" width="56" alt=""> Metafrazo
 
-Run `go run .` from this directory with Go 1.24 or later, then open http://localhost:8080.
+Practice languages by translation.
 
-Practice starts in French. Switch languages above the sentence. Press Ctrl+Enter to check your translation or Ctrl+Shift+Enter to skip the exercise. On Mac, use Command in place of Ctrl. Select a history entry to see its feedback.
+1. Choose your desired language (currently just French and German).
+2. Select **Check translation** to see feedback and a suggested translation.
+3. Choose **Retry** to try the same sentence again or **Next** for a new one. To move on without checking, choose **Skip**.
 
-Copy `.env.example` to `.env` and set `OPENAI_API_KEY` before starting the app. An existing environment variable takes precedence. The app asks OpenAI to generate each exercise using the selected language, practice plan, recent prompts, graded answers and feedback. It also sends each submitted translation to OpenAI for evaluation using the model configured by `OPENAI_MODEL`. The default is `gpt-6.1-terra`. Restart the app after changing the model. If the key is missing, set it, restart the app and retry generation or evaluation.
+Open **Custom prompt** to request a topic or grammar to practice (e.g. practice the dative case). Clear the field to stop using it.
 
-The app stores practice history and unfinished attempts in `practice.db`. Stop the app before committing the database to the repository. History includes a CSV download.
-
-Run `go test ./...` to check the practice flow.
+In **History**, filter by language or result and open an attempt to review your answer and feedback. Select **Download CSV** to export your history.

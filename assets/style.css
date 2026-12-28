@@ -100,6 +100,14 @@ a:hover, summary:hover { color: var(--mint) }
   letter-spacing: -.6px;
 }
 
+.brand img { width: 1.3em; height: auto }
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand { transition: color 160ms ease-out }
+  .brand img { transition: transform 160ms ease-out }
+  .brand:hover img { transform: translateY(-1px) scale(1.06) }
+}
+
 .theme {
   width: 42px;
   height: 42px;
@@ -408,6 +416,6 @@ summary small { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 5px }
 
 @media (max-width: 370px) {
   .bar { flex-wrap: wrap }
-  .brand { font-size: 17px }
+  .brand { font-size: 17px; gap: 5px }
   nav { gap: 6px }
 }
