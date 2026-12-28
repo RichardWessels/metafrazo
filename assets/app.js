@@ -22,7 +22,7 @@ themeButton.addEventListener("click", () => {
   }
 })
 
-if (/Mac|iPhone|iPad/.test(navigator.platform)) {
+if (navigator.platform.startsWith("Mac")) {
   for (const modifier of document.querySelectorAll(".shortcuts span")) {
     modifier.textContent = "⌘"
   }

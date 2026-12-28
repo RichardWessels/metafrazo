@@ -9,3 +9,5 @@ Practice languages by translation.
 Open **Custom prompt** to request a topic or grammar to practice (e.g. practice the dative case). Clear the field to stop using it.
 
 In **History**, filter by language or result and open an attempt to review your answer and feedback. Select **Download CSV** to export your history.
+
+Licensed under the [MIT License](LICENSE).
